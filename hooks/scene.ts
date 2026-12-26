@@ -75,7 +75,7 @@ function onSeam(x: number, y: number): boolean {
 // Each star is a zero-length stroke with a round cap, so one path holds many stars.
 function buildStars(paint: Paint): string {
   const rand = makeRandom(20261)
-  const sizes = [1.6, 2.3, 3.2]
+  const sizes = [2.1, 3, 4]
   const step = 18
   const paths: string[] = Array.from({ length: sizes.length * PHASES }, () => '')
   const lastX: number[] = paths.map(() => 0)
@@ -86,7 +86,7 @@ function buildStars(paint: Paint): string {
       const x = Math.round((column + rand()) * step)
       const y = Math.round((row + rand()) * step)
       const pick = rand()
-      const size = pick < 0.6 ? 0 : pick < 0.91 ? 1 : 2
+      const size = pick < 0.52 ? 0 : pick < 0.87 ? 1 : 2
       const slot = size * PHASES + Math.floor(rand() * PHASES)
 
       if (rand() < 0.94 && !onSeam(x, y)) {
@@ -104,7 +104,10 @@ function buildStars(paint: Paint): string {
       const phase = slot % PHASES
       const color = phase === 1 || phase === 4 ? paint.tinted : paint.star
 
-      return `<path class="s p${phase}" d="${d}" stroke="${color}" stroke-width="${sizes[size]}"/>`
+      // The largest stars also light the leather right around them.
+      return size === 2
+        ? `<g class="s p${phase}"><g stroke="${paint.glow}" stroke-width="9" opacity=".24"><path id="sc-b${phase}" d="${d}"/></g><g stroke="${color}" stroke-width="${sizes[size]}"><use href="#sc-b${phase}"/></g></g>`
+        : `<path class="s p${phase}" d="${d}" stroke="${color}" stroke-width="${sizes[size]}"/>`
     })
     .join('')
 }
@@ -118,7 +121,7 @@ function buildBrightStars(): string {
     const y = Math.round(rand() * HEIGHT)
 
     if (!onSeam(x, y)) {
-      out += `<g class="s p${i % PHASES}"><circle cx="${x}" cy="${y}" r="5" fill="url(#sc-halo)"/><circle cx="${x}" cy="${y}" r="1.6" fill="#ffffff"/></g>`
+      out += `<g class="s p${i % PHASES}"><circle cx="${x}" cy="${y}" r="9" fill="url(#sc-halo)"/><circle cx="${x}" cy="${y}" r="2.5" fill="#ffffff"/></g>`
     }
   }
 
@@ -193,7 +196,7 @@ const STYLE = `
 @keyframes da{from{transform:translate(-9px,-4px)}to{transform:translate(9px,5px)}}
 @keyframes db{from{transform:translate(8px,-6px)}to{transform:translate(-8px,6px)}}
 @keyframes dc{from{transform:translate(-3px,8px)}to{transform:translate(4px,-8px)}}
-@keyframes tw{0%,100%{opacity:1}50%{opacity:.45}}
+@keyframes tw{0%,100%{opacity:1}50%{opacity:.62}}
 .g{animation:gl 16s ease-in-out infinite}
 .g2{animation-duration:23s;animation-delay:-9s}
 @keyframes gl{0%,100%{opacity:1}50%{opacity:.5}}
