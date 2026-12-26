@@ -1,0 +1,7 @@
+{
+  "name": "starlight-ceiling",
+  "version": "0.1.0",
+  "description": "An animated fiber-optic star ceiling for the Claude desktop app, in three trims.",
+  "author": { "name": "RunelSaetgareev" },
+  "license": "MIT"
+}

@@ -1,0 +1,5 @@
+{
+  "name": "starlight-claude-theme",
+  "owner": { "name": "RunelSaetgareev" },
+  "plugins": [{ "name": "starlight-ceiling", "source": "./" }]
+}
