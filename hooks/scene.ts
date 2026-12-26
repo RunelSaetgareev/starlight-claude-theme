@@ -64,10 +64,10 @@ function onSeam(x: number, y: number): boolean {
   const bend = 22 * (1 - ((y - 508) / 442) ** 2)
 
   return (
-    y < 121 - 35 * sag ||
-    y > 895 + 33 * sag ||
-    Math.abs(x - 452 + bend) < 13 ||
-    Math.abs(x - 1172 - bend) < 13
+    y < 126 - 35 * sag ||
+    y > 890 + 33 * sag ||
+    Math.abs(x - 452 + bend) < 18 ||
+    Math.abs(x - 1172 - bend) < 18
   )
 }
 
@@ -184,12 +184,15 @@ const NEBULA = `<g filter="url(#sc-soft)" fill="none" stroke-linecap="round">
 </g>`
 
 const STYLE = `
-.s{animation:tw 7s ease-in-out infinite}
-.p1{animation-duration:9s;animation-delay:-3s}
-.p2{animation-duration:11s;animation-delay:-7s}
-.p3{animation-duration:8s;animation-delay:-5s}
-.p4{animation-duration:13s;animation-delay:-2s}
-.p5{animation-duration:10s;animation-delay:-8s}
+.s{animation:tw 7s ease-in-out infinite,da 19s ease-in-out infinite alternate}
+.p1{animation-duration:9s,23s;animation-delay:-3s,-8s;animation-name:tw,db}
+.p2{animation-duration:11s,27s;animation-delay:-7s,-15s;animation-name:tw,dc}
+.p3{animation-duration:8s,21s;animation-delay:-5s,-4s;animation-name:tw,db}
+.p4{animation-duration:13s,25s;animation-delay:-2s,-19s}
+.p5{animation-duration:10s,29s;animation-delay:-8s,-11s;animation-name:tw,dc}
+@keyframes da{from{transform:translate(-9px,-4px)}to{transform:translate(9px,5px)}}
+@keyframes db{from{transform:translate(8px,-6px)}to{transform:translate(-8px,6px)}}
+@keyframes dc{from{transform:translate(-3px,8px)}to{transform:translate(4px,-8px)}}
 @keyframes tw{0%,100%{opacity:1}50%{opacity:.45}}
 .g{animation:gl 16s ease-in-out infinite}
 .g2{animation-duration:23s;animation-delay:-9s}
@@ -223,12 +226,24 @@ export function buildScene(trim: Trim): string {
 <linearGradient id="sc-m"><stop offset="0" stop-color="${paint.glow}" stop-opacity="0"/><stop offset="1" stop-color="#ffffff"/></linearGradient>
 <linearGradient id="sc-w"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="${paint.glow}" stop-opacity="0"/></linearGradient>
 <linearGradient id="sc-sheen" x1="0" y1="0" x2="1" y2=".7"><stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset=".3" stop-color="#ffffff" stop-opacity=".07"/><stop offset=".48" stop-color="#ffffff" stop-opacity="0"/><stop offset=".74" stop-color="#ffffff" stop-opacity=".1"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
-<pattern id="sc-grain" width="${TILE}" height="${TILE}" patternUnits="userSpaceOnUse" patternTransform="scale(.46)"><g fill="none" stroke-linejoin="round"><path transform="translate(.9 1.1)" d="${creases}" stroke="${paint.stitch}" stroke-width="1.1" opacity=".2"/><path d="${creases}" stroke="#000000" stroke-width="1.9" opacity=".34"/></g></pattern>
+<pattern id="sc-grain" width="${TILE}" height="${TILE}" patternUnits="userSpaceOnUse" patternTransform="rotate(24) scale(.68)"><path d="${creases}" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linejoin="round"/></pattern>
+<filter id="sc-hide" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+<feTurbulence type="fractalNoise" baseFrequency=".021 .027" numOctaves="3" seed="8" result="warp"/>
+<feDisplacementMap in="SourceGraphic" in2="warp" scale="24" xChannelSelector="R" yChannelSelector="G"/>
+<feGaussianBlur stdDeviation=".95" result="folds"/>
+<feTurbulence type="fractalNoise" baseFrequency=".3" numOctaves="3" seed="3" result="pores"/>
+<feComposite in="folds" in2="pores" operator="arithmetic" k2=".9" k3=".3" result="height"/>
+<feDiffuseLighting in="height" surfaceScale="-1.15" diffuseConstant="1.25" lighting-color="#ffffff"><feDistantLight azimuth="238" elevation="52"/></feDiffuseLighting>
+<feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1.3 0 0 0 1.28" result="shade"/>
+<feSpecularLighting in="height" surfaceScale="-1.15" specularConstant=".5" specularExponent="16" lighting-color="${paint.stitch}"><feDistantLight azimuth="238" elevation="52"/></feSpecularLighting>
+<feComponentTransfer result="shine"><feFuncA type="linear" slope=".5"/></feComponentTransfer>
+<feMerge><feMergeNode in="shade"/><feMergeNode in="shine"/></feMerge>
+</filter>
 <filter id="sc-soft" x="-10%" y="-20%" width="120%" height="140%"><feGaussianBlur stdDeviation="34"/></filter>
 </defs>
 <rect width="${WIDTH}" height="${HEIGHT}" fill="url(#sc-leather)"/>
 <rect width="${WIDTH}" height="${HEIGHT}" fill="url(#sc-sheen)"/>
-<rect width="${WIDTH}" height="${HEIGHT}" fill="url(#sc-grain)"/>
+<rect width="${WIDTH}" height="${HEIGHT}" fill="url(#sc-grain)" filter="url(#sc-hide)"/>
 <ellipse class="g" cx="70" cy="690" rx="330" ry="330" fill="url(#sc-side)"/>
 <ellipse class="g g2" cx="40" cy="170" rx="300" ry="280" fill="url(#sc-side)"/>
 <ellipse class="g g2" cx="1240" cy="260" rx="520" ry="270" fill="url(#sc-pool)" opacity=".7"/>

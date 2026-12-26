@@ -1,6 +1,6 @@
 # Starlight ceiling: an animated theme for Claude
 
-A theme for the Claude desktop app's Code tab, inspired by the fiber-optic star ceilings of luxury cars. Thousands of small lights twinkle slowly on dark stitched leather, with an occasional shooting star. The whole window is themed, and the sidebar picks up a soft moving glow through its frosted glass.
+A theme for the Claude desktop app's Code tab, inspired by the fiber-optic star ceilings of luxury cars. Thousands of small lights twinkle and drift slowly over dark stitched leather, with an occasional shooting star. The whole window is themed, and the sidebar picks up a soft moving glow through its frosted glass.
 
 There are three trims:
 
