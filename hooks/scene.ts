@@ -15,28 +15,28 @@ type Paint = {
 
 const PAINT: Record<Trim, Paint> = {
   midnight: {
-    leather: ['#15161f', '#0b0c12', '#050609'],
+    leather: ['#292b36', '#171921', '#0a0b0f'],
     star: '#ffffff',
     tinted: '#c4d6ff',
     glow: '#a9c2ff',
     seam: '#000000',
-    stitch: '#5a6078',
+    stitch: '#8d94ad',
   },
   galaxy: {
-    leather: ['#0f1b38', '#081022', '#03060e'],
+    leather: ['#182a52', '#0d1832', '#060b18'],
     star: '#ffffff',
     tinted: '#8fd0ff',
     glow: '#5fb4ff',
     seam: '#01030a',
-    stitch: '#41618f',
+    stitch: '#6488bd',
   },
   cognac: {
-    leather: ['#3a2114', '#21120b', '#0f0805'],
+    leather: ['#54301c', '#341d10', '#190e08'],
     star: '#fff3dd',
     tinted: '#ffcf94',
     glow: '#ffb871',
     seam: '#080402',
-    stitch: '#a8673a',
+    stitch: '#d08a56',
   },
 }
 
@@ -54,27 +54,47 @@ function makeRandom(start: number): () => number {
   }
 }
 
-// Height of the dense band of stars at a given x: it sweeps from lower left to upper right.
-function bandAt(x: number): number {
-  return 690 - x * 0.33 + Math.sin(x / 210) * 70
+// Seams that split the headliner into panels: two long rails and two cross seams.
+const RAILS = ['M-20 104Q800 34 1620 104', 'M-20 912Q800 978 1620 912']
+const CROSS = ['M452 78Q408 500 452 937', 'M1172 78Q1216 500 1172 937']
+
+function onSeam(x: number, y: number): boolean {
+  const t = x / WIDTH
+  const sag = 4 * t * (1 - t)
+  const bend = 22 * (1 - ((y - 508) / 442) ** 2)
+
+  return (
+    y < 121 - 35 * sag ||
+    y > 895 + 33 * sag ||
+    Math.abs(x - 452 + bend) < 13 ||
+    Math.abs(x - 1172 - bend) < 13
+  )
 }
 
+// One star per jittered grid cell keeps the lights close and even, as in a hand-set headliner.
 // Each star is a zero-length stroke with a round cap, so one path holds many stars.
 function buildStars(paint: Paint): string {
   const rand = makeRandom(20261)
-  const sizes = [1.4, 2.1, 3]
+  const sizes = [1.6, 2.3, 3.2]
+  const step = 18
   const paths: string[] = Array.from({ length: sizes.length * PHASES }, () => '')
+  const lastX: number[] = paths.map(() => 0)
+  const lastY: number[] = paths.map(() => 0)
 
-  for (let i = 0; i < 2400; i++) {
-    const x = rand() * WIDTH
-    const spread = (rand() + rand() + rand() - 1.5) * 260
-    const y = i % 5 < 3 ? bandAt(x) + spread : rand() * HEIGHT
-    const pick = rand()
-    const size = pick < 0.66 ? 0 : pick < 0.93 ? 1 : 2
-    const slot = size * PHASES + Math.floor(rand() * PHASES)
+  for (let row = 0; row < HEIGHT / step; row++) {
+    for (let column = 0; column < WIDTH / step; column++) {
+      const x = Math.round((column + rand()) * step)
+      const y = Math.round((row + rand()) * step)
+      const pick = rand()
+      const size = pick < 0.6 ? 0 : pick < 0.91 ? 1 : 2
+      const slot = size * PHASES + Math.floor(rand() * PHASES)
 
-    if (y > 0 && y < HEIGHT) {
-      paths[slot] += `M${Math.round(x)} ${Math.round(y)}h0`
+      if (rand() < 0.94 && !onSeam(x, y)) {
+        const dy = y - lastY[slot]!
+        paths[slot] += `m${x - lastX[slot]!}${dy < 0 ? '' : ' '}${dy}h0`
+        lastX[slot] = x
+        lastY[slot] = y
+      }
     }
   }
 
@@ -93,14 +113,62 @@ function buildBrightStars(): string {
   const rand = makeRandom(77)
   let out = ''
 
-  for (let i = 0; i < 34; i++) {
+  for (let i = 0; i < 70; i++) {
     const x = Math.round(rand() * WIDTH)
-    const y = Math.round(i % 3 === 0 ? rand() * HEIGHT : bandAt(x) + (rand() - 0.5) * 300)
-    const r = Math.round(9 + rand() * 11)
-    out += `<g class="s p${i % PHASES}"><circle cx="${x}" cy="${y}" r="${r}" fill="url(#sc-halo)"/><circle cx="${x}" cy="${y}" r="1.7" fill="#ffffff"/></g>`
+    const y = Math.round(rand() * HEIGHT)
+
+    if (!onSeam(x, y)) {
+      out += `<g class="s p${i % PHASES}"><circle cx="${x}" cy="${y}" r="5" fill="url(#sc-halo)"/><circle cx="${x}" cy="${y}" r="1.6" fill="#ffffff"/></g>`
+    }
   }
 
   return out
+}
+
+const TILE = 120
+const CELLS = 12
+
+// Creases between the pebbles of the leather: a honeycomb with nudged corners that tiles.
+function buildCreases(): string {
+  const rand = makeRandom(4242)
+  const size = TILE / CELLS
+  const nudge = Array.from({ length: CELLS * CELLS * 2 }, () => (rand() - 0.5) * size * 0.62)
+  const corner = (column: number, row: number): string => {
+    const at = (((row + CELLS) % CELLS) * CELLS + ((column + CELLS) % CELLS)) * 2
+    const lift = (column + row) % 2 === 0 ? size * 0.17 : size * -0.17
+
+    return `${(column * size + nudge[at]!).toFixed(1)} ${(row * size + lift + nudge[at + 1]!).toFixed(1)}`
+  }
+  let d = ''
+
+  for (let row = 0; row <= CELLS; row++) {
+    d += `M${corner(-1, row)}`
+    for (let column = 0; column <= CELLS + 1; column++) {
+      d += `L${corner(column, row)}`
+    }
+  }
+  for (let row = -1; row <= CELLS; row++) {
+    for (let column = 0; column <= CELLS; column++) {
+      if ((column + row) % 2 === 0) {
+        d += `M${corner(column, row)}L${corner(column, row + 1)}`
+      }
+    }
+  }
+
+  return d
+}
+
+// Padding that rolls into each seam, the seam itself, and a row of thread on both sides.
+function buildSeams(paint: Paint): string {
+  const rails = RAILS.join('')
+  const cross = CROSS.join('')
+  const rolls = [76, 62, 49, 37, 26, 16, 8]
+    .map(width => `<path d="${rails}${cross}" stroke="#000000" stroke-width="${width}" opacity=".085"/>`)
+    .join('')
+  const thread = (d: string, move: string): string =>
+    `<path transform="translate(${move})" d="${d}" stroke="${paint.stitch}" stroke-width="1.3" stroke-linecap="round" stroke-dasharray="6 5" opacity=".62"/>`
+
+  return `<g fill="none">${rolls}<path d="${rails}${cross}" stroke="${paint.seam}" stroke-width="2.4"/>${thread(rails, '0 -6')}${thread(rails, '0 6')}${thread(cross, '-6 0')}${thread(cross, '6 0')}</g>`
 }
 
 const NEBULA = `<g filter="url(#sc-soft)" fill="none" stroke-linecap="round">
@@ -122,7 +190,7 @@ const STYLE = `
 .p3{animation-duration:8s;animation-delay:-5s}
 .p4{animation-duration:13s;animation-delay:-2s}
 .p5{animation-duration:10s;animation-delay:-8s}
-@keyframes tw{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes tw{0%,100%{opacity:1}50%{opacity:.45}}
 .g{animation:gl 16s ease-in-out infinite}
 .g2{animation-duration:23s;animation-delay:-9s}
 @keyframes gl{0%,100%{opacity:1}50%{opacity:.5}}
@@ -143,6 +211,7 @@ function meteor(kind: 'm' | 'w', delay: number, x: number, y: number): string {
 
 export function buildScene(trim: Trim): string {
   const paint = PAINT[trim]
+  const creases = buildCreases()
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" preserveAspectRatio="xMidYMid slice">
 <style>${STYLE}</style>
@@ -153,19 +222,18 @@ export function buildScene(trim: Trim): string {
 <radialGradient id="sc-side"><stop offset="0" stop-color="${paint.glow}" stop-opacity=".62"/><stop offset=".45" stop-color="${paint.glow}" stop-opacity=".24"/><stop offset="1" stop-color="${paint.glow}" stop-opacity="0"/></radialGradient>
 <linearGradient id="sc-m"><stop offset="0" stop-color="${paint.glow}" stop-opacity="0"/><stop offset="1" stop-color="#ffffff"/></linearGradient>
 <linearGradient id="sc-w"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="${paint.glow}" stop-opacity="0"/></linearGradient>
-<pattern id="sc-grain" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M2 2h0M6.500 6.500h0" stroke="#000000" stroke-width="1.500" stroke-linecap="round" opacity=".5"/><path d="M2 3h0M6.500 7.500h0" stroke="#ffffff" stroke-width=".8" stroke-linecap="round" opacity=".09"/></pattern>
+<linearGradient id="sc-sheen" x1="0" y1="0" x2="1" y2=".7"><stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset=".3" stop-color="#ffffff" stop-opacity=".07"/><stop offset=".48" stop-color="#ffffff" stop-opacity="0"/><stop offset=".74" stop-color="#ffffff" stop-opacity=".1"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+<pattern id="sc-grain" width="${TILE}" height="${TILE}" patternUnits="userSpaceOnUse" patternTransform="scale(.46)"><g fill="none" stroke-linejoin="round"><path transform="translate(.9 1.1)" d="${creases}" stroke="${paint.stitch}" stroke-width="1.1" opacity=".2"/><path d="${creases}" stroke="#000000" stroke-width="1.9" opacity=".34"/></g></pattern>
 <filter id="sc-soft" x="-10%" y="-20%" width="120%" height="140%"><feGaussianBlur stdDeviation="34"/></filter>
 </defs>
 <rect width="${WIDTH}" height="${HEIGHT}" fill="url(#sc-leather)"/>
+<rect width="${WIDTH}" height="${HEIGHT}" fill="url(#sc-sheen)"/>
 <rect width="${WIDTH}" height="${HEIGHT}" fill="url(#sc-grain)"/>
 <ellipse class="g" cx="70" cy="690" rx="330" ry="330" fill="url(#sc-side)"/>
 <ellipse class="g g2" cx="40" cy="170" rx="300" ry="280" fill="url(#sc-side)"/>
 <ellipse class="g g2" cx="1240" cy="260" rx="520" ry="270" fill="url(#sc-pool)" opacity=".7"/>
 ${trim === 'galaxy' ? NEBULA : ''}
-<g fill="none">
-<path d="M-20 90Q800 10 1620 90M-20 930Q800 1000 1620 930" stroke="${paint.seam}" stroke-width="5" opacity=".8"/>
-<path d="M-20 80Q800 0 1620 80M-20 100Q800 20 1620 100M-20 920Q800 990 1620 920M-20 940Q800 1010 1620 940" stroke="${paint.stitch}" stroke-width="1.3" stroke-dasharray="9 6" opacity=".5"/>
-</g>
+${buildSeams(paint)}
 <g fill="none" stroke-linecap="round">${buildStars(paint)}</g>
 ${buildBrightStars()}
 <g fill="none">${meteor('m', 3, 380, 150)}${meteor('w', 14, 1380, 120)}${meteor('m', 20, 760, 420)}</g>
