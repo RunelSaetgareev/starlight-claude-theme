@@ -44,11 +44,11 @@ const WIDTH = 1600
 const HEIGHT = 1000
 const PHASES = 6
 
-// Widths of the outer and inner glow for each star size.
+// Glow layers for each star size, widest first: stroke width and opacity. More layers fade softer.
 const BLOOM = [
-  [6.5, 4],
-  [11, 6],
-  [19, 9.5],
+  [[7, 0.18], [4.4, 0.42]],
+  [[13, 0.1], [9.5, 0.16], [6, 0.38]],
+  [[25, 0.06], [19, 0.08], [13.5, 0.13], [8.5, 0.36]],
 ] as const
 
 function makeRandom(start: number): () => number {
@@ -112,10 +112,18 @@ function buildStars(paint: Paint): string {
       const color = phase === 1 || phase === 4 ? paint.tinted : paint.star
 
       const id = `sc-b${slot}`
-      const [far, near] = BLOOM[size]!
+      const layers = BLOOM[size]!
+        .map(([width, opacity], i) => {
+          const shape = i === 0 ? `<path id="${id}" d="${d}"/>` : `<use href="#${id}"/>`
 
-      // Two wide faint strokes under each star are the light it throws on the leather.
-      return `<g class="s p${phase}"><g stroke="${paint.glow}" stroke-width="${far}" opacity=".13"><path id="${id}" d="${d}"/></g><g stroke="${paint.glow}" stroke-width="${near}" opacity=".34"><use href="#${id}"/></g><g stroke="${color}" stroke-width="${sizes[size]}"><use href="#${id}"/></g></g>`
+          return `<g class="f" stroke-width="${width}" opacity="${opacity}">${shape}</g>`
+        })
+        .join('')
+
+      const delay = -((slot * 1.7) % 7).toFixed(1)
+
+      // The wide faint strokes under each star are the light it throws on the leather. They swell and fade.
+      return `<g class="s p${phase}" style="--d:${delay}s"><g stroke="${paint.glow}">${layers}</g><g class="c" stroke="${color}" stroke-width="${sizes[size]}"><use href="#${id}"/></g></g>`
     })
     .join('')
 }
@@ -129,7 +137,7 @@ function buildBrightStars(): string {
     const y = Math.round(rand() * HEIGHT)
 
     if (!onSeam(x, y)) {
-      out += `<g class="s p${i % PHASES}"><circle cx="${x}" cy="${y}" r="22" fill="url(#sc-halo)"/><circle cx="${x}" cy="${y}" r="2.7" fill="#ffffff"/></g>`
+      out += `<use class="s p${i % PHASES}" href="#sc-lamp" x="${x}" y="${y}"/>`
     }
   }
 
@@ -195,16 +203,21 @@ const NEBULA = `<g filter="url(#sc-soft)" fill="none" stroke-linecap="round">
 </g>`
 
 const STYLE = `
-.s{animation:tw 7s ease-in-out infinite,da 19s ease-in-out infinite alternate}
-.p1{animation-duration:9s,23s;animation-delay:-3s,-8s;animation-name:tw,db}
-.p2{animation-duration:11s,27s;animation-delay:-7s,-15s;animation-name:tw,dc}
-.p3{animation-duration:8s,21s;animation-delay:-5s,-4s;animation-name:tw,db}
-.p4{animation-duration:13s,25s;animation-delay:-2s,-19s}
-.p5{animation-duration:10s,29s;animation-delay:-8s,-11s;animation-name:tw,dc}
+.s{--t:2.6s;animation:da 19s ease-in-out infinite alternate}
+.p1{--t:3.1s;--d:-3s;animation:db 23s ease-in-out -8s infinite alternate}
+.p2{--t:3.7s;--d:-5s;animation:dc 27s ease-in-out -15s infinite alternate}
+.p3{--t:2.8s;--d:-2s;animation:db 21s ease-in-out -4s infinite alternate}
+.p4{--t:4.1s;--d:-6s;animation:da 25s ease-in-out -19s infinite alternate}
+.p5{--t:3.4s;--d:-4s;animation:dc 29s ease-in-out -11s infinite alternate}
+.c{animation:tw var(--t) ease-in-out var(--d,0s) infinite alternate}
+.f{animation:gw var(--t) ease-in-out var(--d,0s) infinite alternate}
+.h{animation:ha var(--t) ease-in-out var(--d,0s) infinite alternate}
 @keyframes da{from{transform:translate(-9px,-4px)}to{transform:translate(9px,5px)}}
 @keyframes db{from{transform:translate(8px,-6px)}to{transform:translate(-8px,6px)}}
 @keyframes dc{from{transform:translate(-3px,8px)}to{transform:translate(4px,-8px)}}
-@keyframes tw{0%,100%{opacity:1}50%{opacity:.6}}
+@keyframes tw{from{opacity:.5}}
+@keyframes gw{from{opacity:.04;stroke-width:3px}}
+@keyframes ha{from{opacity:.12;r:8px}}
 .g{animation:gl 16s ease-in-out infinite}
 .g2{animation-duration:23s;animation-delay:-9s}
 @keyframes gl{0%,100%{opacity:1}50%{opacity:.5}}
@@ -238,6 +251,7 @@ export function buildScene(trim: Trim): string {
 <linearGradient id="sc-w"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="${paint.glow}" stop-opacity="0"/></linearGradient>
 <linearGradient id="sc-sheen" x1="0" y1="0" x2="1" y2=".7"><stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset=".3" stop-color="#ffffff" stop-opacity=".07"/><stop offset=".48" stop-color="#ffffff" stop-opacity="0"/><stop offset=".74" stop-color="#ffffff" stop-opacity=".1"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
 <pattern id="sc-grain" width="${TILE}" height="${TILE}" patternUnits="userSpaceOnUse" patternTransform="rotate(24) scale(.68)"><path d="${creases}" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linejoin="round"/></pattern>
+<g id="sc-lamp"><circle class="h" r="26" fill="url(#sc-halo)"/><circle class="c" r="2.7" fill="#ffffff"/></g>
 <filter id="sc-hide" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
 <feTurbulence type="fractalNoise" baseFrequency=".021 .027" numOctaves="3" seed="8" result="warp"/>
 <feDisplacementMap in="SourceGraphic" in2="warp" scale="24" xChannelSelector="R" yChannelSelector="G"/>
