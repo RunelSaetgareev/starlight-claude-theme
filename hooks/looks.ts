@@ -71,7 +71,7 @@ export function buildLook(trim: Trim): { look: ThemeSetArgs; style: ThemeStyle; 
     look: {
       colors: theme,
       overrideColorScheme: 'dark',
-      backdrop: { scene: trim, glass: { blur: 4, tint: shade.surfaces[0], opacity: 0.15 } },
+      backdrop: { scene: trim, glass: { blur: 1.5, tint: shade.surfaces[0], opacity: 0.15 } },
     },
     style: {
       UserMessage: { ...message, backgroundColor: shade.user, paddingX: 14, paddingY: 9 },

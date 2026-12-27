@@ -15,7 +15,7 @@ type Paint = {
 
 const PAINT: Record<Trim, Paint> = {
   midnight: {
-    leather: ['#292b36', '#171921', '#0a0b0f'],
+    leather: ['#20222c', '#11131a', '#07080b'],
     star: '#ffffff',
     tinted: '#c4d6ff',
     glow: '#a9c2ff',
@@ -23,7 +23,7 @@ const PAINT: Record<Trim, Paint> = {
     stitch: '#8d94ad',
   },
   galaxy: {
-    leather: ['#182a52', '#0d1832', '#060b18'],
+    leather: ['#132244', '#0a1328', '#040812'],
     star: '#ffffff',
     tinted: '#8fd0ff',
     glow: '#5fb4ff',
@@ -31,7 +31,7 @@ const PAINT: Record<Trim, Paint> = {
     stitch: '#6488bd',
   },
   cognac: {
-    leather: ['#54301c', '#341d10', '#190e08'],
+    leather: ['#442616', '#28160c', '#120a05'],
     star: '#fff3dd',
     tinted: '#ffcf94',
     glow: '#ffb871',
@@ -43,6 +43,13 @@ const PAINT: Record<Trim, Paint> = {
 const WIDTH = 1600
 const HEIGHT = 1000
 const PHASES = 6
+
+// Widths of the outer and inner glow for each star size.
+const BLOOM = [
+  [6.5, 4],
+  [11, 6],
+  [19, 9.5],
+] as const
 
 function makeRandom(start: number): () => number {
   let seed = start
@@ -104,10 +111,11 @@ function buildStars(paint: Paint): string {
       const phase = slot % PHASES
       const color = phase === 1 || phase === 4 ? paint.tinted : paint.star
 
-      // The largest stars also light the leather right around them.
-      return size === 2
-        ? `<g class="s p${phase}"><g stroke="${paint.glow}" stroke-width="9" opacity=".24"><path id="sc-b${phase}" d="${d}"/></g><g stroke="${color}" stroke-width="${sizes[size]}"><use href="#sc-b${phase}"/></g></g>`
-        : `<path class="s p${phase}" d="${d}" stroke="${color}" stroke-width="${sizes[size]}"/>`
+      const id = `sc-b${slot}`
+      const [far, near] = BLOOM[size]!
+
+      // Two wide faint strokes under each star are the light it throws on the leather.
+      return `<g class="s p${phase}"><g stroke="${paint.glow}" stroke-width="${far}" opacity=".13"><path id="${id}" d="${d}"/></g><g stroke="${paint.glow}" stroke-width="${near}" opacity=".34"><use href="#${id}"/></g><g stroke="${color}" stroke-width="${sizes[size]}"><use href="#${id}"/></g></g>`
     })
     .join('')
 }
@@ -121,7 +129,7 @@ function buildBrightStars(): string {
     const y = Math.round(rand() * HEIGHT)
 
     if (!onSeam(x, y)) {
-      out += `<g class="s p${i % PHASES}"><circle cx="${x}" cy="${y}" r="9" fill="url(#sc-halo)"/><circle cx="${x}" cy="${y}" r="2.5" fill="#ffffff"/></g>`
+      out += `<g class="s p${i % PHASES}"><circle cx="${x}" cy="${y}" r="22" fill="url(#sc-halo)"/><circle cx="${x}" cy="${y}" r="2.7" fill="#ffffff"/></g>`
     }
   }
 
@@ -196,7 +204,7 @@ const STYLE = `
 @keyframes da{from{transform:translate(-9px,-4px)}to{transform:translate(9px,5px)}}
 @keyframes db{from{transform:translate(8px,-6px)}to{transform:translate(-8px,6px)}}
 @keyframes dc{from{transform:translate(-3px,8px)}to{transform:translate(4px,-8px)}}
-@keyframes tw{0%,100%{opacity:1}50%{opacity:.62}}
+@keyframes tw{0%,100%{opacity:1}50%{opacity:.6}}
 .g{animation:gl 16s ease-in-out infinite}
 .g2{animation-duration:23s;animation-delay:-9s}
 @keyframes gl{0%,100%{opacity:1}50%{opacity:.5}}
