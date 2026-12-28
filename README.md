@@ -1,11 +1,15 @@
 # Starlight ceiling: an animated theme for Claude
 
-A theme for the Claude desktop app's Code tab, inspired by the fiber-optic star ceilings of luxury cars. Thousands of small lights glow, fade and drift slowly over dark stitched leather, with an occasional shooting star. The whole window is themed, and the sidebar picks up a soft moving glow through its frosted glass.
+![White stars glowing on dark leather behind a sample conversation](images/midnight.png)
+
+*The midnight trim on a demo page with a sample conversation. The stars move in the app.*
+
+A theme for the Claude desktop app's Code tab, inspired by the fiber-optic star ceilings of luxury cars. Small sharp lights glow up, fade and drift slowly over smooth dark leather, with an occasional shooting star. The whole window is themed, and the sidebar picks up a soft moving glow through its frosted glass.
 
 There are three trims:
 
 - `midnight`: white stars on black leather (the default)
-- `galaxy`: a blue and gold embroidered nebula
+- `galaxy`: thin blue and gold wisps across navy leather
 - `cognac`: warm stars on brown leather
 
 Type `/starlight galaxy` (or `midnight`, or `cognac`) in a session to change trim. The choice is remembered for new sessions.

@@ -7,48 +7,53 @@ export const TRIMS: readonly Trim[] = ['midnight', 'galaxy', 'cognac']
 type Paint = {
   leather: readonly [string, string, string]
   star: string
-  tinted: string
+  cool: string
+  warm: string
   glow: string
-  seam: string
+  shine: string
   stitch: string
 }
 
 const PAINT: Record<Trim, Paint> = {
   midnight: {
-    leather: ['#20222c', '#11131a', '#07080b'],
+    leather: ['#1b1d24', '#0f1015', '#060709'],
     star: '#ffffff',
-    tinted: '#c4d6ff',
+    cool: '#cfdcff',
+    warm: '#ffe9cc',
     glow: '#a9c2ff',
-    seam: '#000000',
-    stitch: '#8d94ad',
+    shine: '#aab2c8',
+    stitch: '#6d7387',
   },
   galaxy: {
-    leather: ['#132244', '#0a1328', '#040812'],
+    leather: ['#0f1a33', '#080f20', '#03060d'],
     star: '#ffffff',
-    tinted: '#8fd0ff',
+    cool: '#b9deff',
+    warm: '#ffe2ac',
     glow: '#5fb4ff',
-    seam: '#01030a',
-    stitch: '#6488bd',
+    shine: '#8fa9d6',
+    stitch: '#4c6690',
   },
   cognac: {
-    leather: ['#442616', '#28160c', '#120a05'],
-    star: '#fff3dd',
-    tinted: '#ffcf94',
+    leather: ['#4a2a18', '#2c190f', '#130b06'],
+    star: '#fff6e6',
+    cool: '#ffe8c8',
+    warm: '#ffd29a',
     glow: '#ffb871',
-    seam: '#080402',
-    stitch: '#d08a56',
+    shine: '#e0a878',
+    stitch: '#b0744a',
   },
 }
 
 const WIDTH = 1600
 const HEIGHT = 1000
-const PHASES = 6
+const PHASES = 9
 
-// Glow layers for each star size, widest first: stroke width and opacity. More layers fade softer.
+// Soft light around the clear stars, widest first: stroke width and opacity.
 const BLOOM = [
-  [[7, 0.18], [4.4, 0.42]],
-  [[13, 0.1], [9.5, 0.16], [6, 0.38]],
-  [[25, 0.06], [19, 0.08], [13.5, 0.13], [8.5, 0.36]],
+  [17, 0.06],
+  [12, 0.1],
+  [8, 0.18],
+  [4.8, 0.42],
 ] as const
 
 function makeRandom(start: number): () => number {
@@ -61,221 +66,150 @@ function makeRandom(start: number): () => number {
   }
 }
 
-// Seams that split the headliner into panels: two long rails and two cross seams.
-const RAILS = ['M-20 104Q800 34 1620 104', 'M-20 912Q800 978 1620 912']
-const CROSS = ['M452 78Q408 500 452 937', 'M1172 78Q1216 500 1172 937']
+// How crowded the ceiling is at a point: loose drifts of stars around a diagonal band.
+function crowding(x: number, y: number): number {
+  const band = Math.exp(-(((y - 820 + x * 0.42) / 210) ** 2))
+  const drift = Math.sin(x / 97 + y / 151) * Math.sin(y / 83 - x / 211)
 
-function onSeam(x: number, y: number): boolean {
-  const t = x / WIDTH
-  const sag = 4 * t * (1 - t)
-  const bend = 22 * (1 - ((y - 508) / 442) ** 2)
-
-  return (
-    y < 126 - 35 * sag ||
-    y > 890 + 33 * sag ||
-    Math.abs(x - 452 + bend) < 18 ||
-    Math.abs(x - 1172 - bend) < 18
-  )
+  return 0.24 + 0.5 * band + 0.26 * drift
 }
 
-// One star per jittered grid cell keeps the lights close and even, as in a hand-set headliner.
 // Each star is a zero-length stroke with a round cap, so one path holds many stars.
-function buildStars(paint: Paint): string {
-  const rand = makeRandom(20261)
-  const sizes = [2.1, 3, 4]
-  const step = 18
-  const paths: string[] = Array.from({ length: sizes.length * PHASES }, () => '')
-  const lastX: number[] = paths.map(() => 0)
-  const lastY: number[] = paths.map(() => 0)
+function scatter(rand: () => number, count: number, even: number): string {
+  let d = ''
+  let lastX = 0
+  let lastY = 0
 
-  for (let row = 0; row < HEIGHT / step; row++) {
-    for (let column = 0; column < WIDTH / step; column++) {
-      const x = Math.round((column + rand()) * step)
-      const y = Math.round((row + rand()) * step)
-      const pick = rand()
-      const size = pick < 0.52 ? 0 : pick < 0.87 ? 1 : 2
-      const slot = size * PHASES + Math.floor(rand() * PHASES)
-
-      if (rand() < 0.94 && !onSeam(x, y)) {
-        const dy = y - lastY[slot]!
-        paths[slot] += `m${x - lastX[slot]!}${dy < 0 ? '' : ' '}${dy}h0`
-        lastX[slot] = x
-        lastY[slot] = y
-      }
-    }
-  }
-
-  return paths
-    .map((d, slot) => {
-      const size = Math.floor(slot / PHASES)
-      const phase = slot % PHASES
-      const color = phase === 1 || phase === 4 ? paint.tinted : paint.star
-
-      const id = `sc-b${slot}`
-      const layers = BLOOM[size]!
-        .map(([width, opacity], i) => {
-          const shape = i === 0 ? `<path id="${id}" d="${d}"/>` : `<use href="#${id}"/>`
-
-          return `<g class="f" stroke-width="${width}" opacity="${opacity}">${shape}</g>`
-        })
-        .join('')
-
-      const delay = -((slot * 1.7) % 7).toFixed(1)
-
-      // The wide faint strokes under each star are the light it throws on the leather. They swell and fade.
-      return `<g class="s p${phase}" style="--d:${delay}s"><g stroke="${paint.glow}">${layers}</g><g class="c" stroke="${color}" stroke-width="${sizes[size]}"><use href="#${id}"/></g></g>`
-    })
-    .join('')
-}
-
-function buildBrightStars(): string {
-  const rand = makeRandom(77)
-  let out = ''
-
-  for (let i = 0; i < 70; i++) {
+  for (let placed = 0; placed < count; ) {
     const x = Math.round(rand() * WIDTH)
     const y = Math.round(rand() * HEIGHT)
 
-    if (!onSeam(x, y)) {
-      out += `<use class="s p${i % PHASES}" href="#sc-lamp" x="${x}" y="${y}"/>`
-    }
-  }
-
-  return out
-}
-
-const TILE = 120
-const CELLS = 12
-
-// Creases between the pebbles of the leather: a honeycomb with nudged corners that tiles.
-function buildCreases(): string {
-  const rand = makeRandom(4242)
-  const size = TILE / CELLS
-  const nudge = Array.from({ length: CELLS * CELLS * 2 }, () => (rand() - 0.5) * size * 0.62)
-  const corner = (column: number, row: number): string => {
-    const at = (((row + CELLS) % CELLS) * CELLS + ((column + CELLS) % CELLS)) * 2
-    const lift = (column + row) % 2 === 0 ? size * 0.17 : size * -0.17
-
-    return `${(column * size + nudge[at]!).toFixed(1)} ${(row * size + lift + nudge[at + 1]!).toFixed(1)}`
-  }
-  let d = ''
-
-  for (let row = 0; row <= CELLS; row++) {
-    d += `M${corner(-1, row)}`
-    for (let column = 0; column <= CELLS + 1; column++) {
-      d += `L${corner(column, row)}`
-    }
-  }
-  for (let row = -1; row <= CELLS; row++) {
-    for (let column = 0; column <= CELLS; column++) {
-      if ((column + row) % 2 === 0) {
-        d += `M${corner(column, row)}L${corner(column, row + 1)}`
-      }
+    if (rand() < even + crowding(x, y)) {
+      d += `m${x - lastX}${y < lastY ? '' : ' '}${y - lastY}h0`
+      lastX = x
+      lastY = y
+      placed++
     }
   }
 
   return d
 }
 
-// Padding that rolls into each seam, the seam itself, and a row of thread on both sides.
-function buildSeams(paint: Paint): string {
-  const rails = RAILS.join('')
-  const cross = CROSS.join('')
-  const rolls = [76, 62, 49, 37, 26, 16, 8]
-    .map(width => `<path d="${rails}${cross}" stroke="#000000" stroke-width="${width}" opacity=".085"/>`)
-    .join('')
-  const thread = (d: string, move: string): string =>
-    `<path transform="translate(${move})" d="${d}" stroke="${paint.stitch}" stroke-width="1.3" stroke-linecap="round" stroke-dasharray="6 5" opacity=".62"/>`
+function buildStars(paint: Paint): string {
+  const rand = makeRandom(20261)
+  const colors = [paint.star, paint.cool, paint.star, paint.warm, paint.star, paint.cool]
+  let out = ''
 
-  return `<g fill="none">${rolls}<path d="${rails}${cross}" stroke="${paint.seam}" stroke-width="2.4"/>${thread(rails, '0 -6')}${thread(rails, '0 6')}${thread(cross, '-6 0')}${thread(cross, '6 0')}</g>`
+  // Fine dust that barely changes.
+  for (let layer = 0; layer < 3; layer++) {
+    out += `<path class="d${layer}" d="${scatter(rand, 420, 0)}" stroke="${colors[layer]}" stroke-width="${[1.1, 1.3, 1.6][layer]}" opacity="${[0.55, 0.65, 0.75][layer]}"/>`
+  }
+  // Clear points of light that glow up and fade, each group in its own time.
+  for (let phase = 0; phase < PHASES; phase++) {
+    const id = `sc-s${phase}`
+    const glow = BLOOM.map(
+      ([width, opacity]) => `<use href="#${id}" stroke-width="${width}" opacity="${opacity}"/>`,
+    ).join('')
+
+    const color = colors[phase % colors.length]
+    const size = phase % 2 === 0 ? 2.1 : 2.7
+
+    // A dim star always shows. Its lit copy and glow fade in over it as one group, which keeps the layer count low.
+    out += `<g class="d${phase % 3}"><g stroke="${color}" stroke-width="${size}" opacity=".4"><path id="${id}" d="${scatter(rand, 56, 0.2)}"/></g><g class="p${phase}"><g class="f"><g stroke="${paint.glow}">${glow}</g><use href="#${id}" stroke="${color}" stroke-width="${size}"/></g></g></g>`
+  }
+
+  return out
 }
 
-const NEBULA = `<g filter="url(#sc-soft)" fill="none" stroke-linecap="round">
-<path class="n1" d="M-80 760C240 560 420 690 700 470S1240 330 1700 90" stroke="#1f7fc4" stroke-width="120" opacity=".34"/>
-<path class="n2" d="M-60 860C300 640 520 740 820 520S1330 420 1700 220" stroke="#e39a35" stroke-width="46" opacity=".42"/>
-<path class="n1" d="M80 560C360 470 560 560 860 360S1300 210 1640 20" stroke="#4fd0e0" stroke-width="38" opacity=".26"/>
-</g>
-<g fill="none" stroke-linecap="round">
-<path d="M-40 830C300 620 520 720 820 500S1330 400 1660 210" stroke="#ffd58a" stroke-width="1.2" stroke-dasharray="3 7" opacity=".55"/>
-<path d="M-40 850C310 636 530 734 830 514S1336 412 1660 226" stroke="#ffc266" stroke-width="1" stroke-dasharray="2 8" opacity=".45"/>
-<path d="M-40 740C250 550 430 676 706 456S1240 316 1660 84" stroke="#8fe3ff" stroke-width="1.1" stroke-dasharray="3 8" opacity=".5"/>
-<path d="M-40 760C256 566 440 690 716 472S1246 330 1660 100" stroke="#6fc4ff" stroke-width="1" stroke-dasharray="2 9" opacity=".4"/>
-</g>`
+function buildBrightStars(): string {
+  const rand = makeRandom(77)
+  let out = ''
+
+  for (let i = 0; i < 42; i++) {
+    out += `<use class="p${i % PHASES}" style="--d:-${(rand() * 9).toFixed(1)}s" href="#sc-lamp" x="${Math.round(rand() * WIDTH)}" y="${Math.round(rand() * HEIGHT)}"/>`
+  }
+
+  return out
+}
+
+// One seam near the top and one near the bottom, clear of the conversation.
+function buildSeams(paint: Paint): string {
+  const seams = 'M-20 96Q800 40 1620 96M-20 926Q800 974 1620 926'
+  const rolls = [34, 22, 12, 6]
+    .map(width => `<path d="${seams}" stroke="#000000" stroke-width="${width}" opacity=".1"/>`)
+    .join('')
+
+  return `<g fill="none">${rolls}<path d="${seams}" stroke="#000000" stroke-width="1.6" opacity=".8"/><path transform="translate(0 5)" d="${seams}" stroke="${paint.stitch}" stroke-width="1" stroke-linecap="round" stroke-dasharray="5 4" opacity=".5"/></g>`
+}
+
+// Painted wisps of gas: the thin valleys of stretched noise, faded into a diagonal band.
+function buildNebula(): string {
+  const wisp = (id: string, y: number, height: number): string =>
+    `<g mask="url(#sc-band)" transform="translate(0 ${y})"><rect x="-200" y="${500 - height / 2}" width="2000" height="${height}" filter="url(#${id})"/></g>`
+
+  return `<g transform="rotate(-21 800 500)">${wisp('sc-blue', -50, 460)}${wisp('sc-gold', 70, 460)}</g>`
+}
+
+function wispFilter(id: string, color: string, seed: number, strength: number): string {
+  return `<filter id="${id}" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="turbulence" baseFrequency=".0016 .0075" numOctaves="4" seed="${seed}"/><feColorMatrix values="${color} 0 0 ${strength}"/></filter>`
+}
+
+const NEBULA_DEFS = `<linearGradient id="sc-fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000000"/><stop offset=".5" stop-color="#ffffff"/><stop offset="1" stop-color="#000000"/></linearGradient><mask id="sc-band" maskUnits="userSpaceOnUse" x="-200" y="270" width="2000" height="460"><rect x="-200" y="270" width="2000" height="460" fill="url(#sc-fade)"/></mask>
+${wispFilter('sc-blue', '0 0 0 0 .36 0 0 0 0 .62 0 0 0 0 .86 -4.2 -1', 5, 0.85)}
+${wispFilter('sc-gold', '0 0 0 0 .87 0 0 0 0 .62 0 0 0 0 .2 -4.2 -1', 31, 0.75)}`
 
 const STYLE = `
-.s{--t:2.6s;animation:da 19s ease-in-out infinite alternate}
-.p1{--t:3.1s;--d:-3s;animation:db 23s ease-in-out -8s infinite alternate}
-.p2{--t:3.7s;--d:-5s;animation:dc 27s ease-in-out -15s infinite alternate}
-.p3{--t:2.8s;--d:-2s;animation:db 21s ease-in-out -4s infinite alternate}
-.p4{--t:4.1s;--d:-6s;animation:da 25s ease-in-out -19s infinite alternate}
-.p5{--t:3.4s;--d:-4s;animation:dc 29s ease-in-out -11s infinite alternate}
-.c{animation:tw var(--t) ease-in-out var(--d,0s) infinite alternate}
-.f{animation:gw var(--t) ease-in-out var(--d,0s) infinite alternate}
-.h{animation:ha var(--t) ease-in-out var(--d,0s) infinite alternate}
+.d0{animation:da 38s ease-in-out infinite alternate}
+.d1{animation:db 46s ease-in-out -14s infinite alternate}
+.d2{animation:dc 54s ease-in-out -30s infinite alternate}
 @keyframes da{from{transform:translate(-9px,-4px)}to{transform:translate(9px,5px)}}
 @keyframes db{from{transform:translate(8px,-6px)}to{transform:translate(-8px,6px)}}
-@keyframes dc{from{transform:translate(-3px,8px)}to{transform:translate(4px,-8px)}}
-@keyframes tw{from{opacity:.5}}
-@keyframes gw{from{opacity:.04;stroke-width:3px}}
-@keyframes ha{from{opacity:.12;r:8px}}
-.g{animation:gl 16s ease-in-out infinite}
+@keyframes dc{from{transform:translate(-4px,8px)}to{transform:translate(5px,-8px)}}
+.p0{--t:2.6s;--d:-0s}.p1{--t:3.4s;--d:-3s}.p2{--t:2.9s;--d:-5.1s}.p3{--t:3.9s;--d:-2s}.p4{--t:3.1s;--d:-6.3s}.p5{--t:4.4s;--d:-4s}.p6{--t:2.7s;--d:-1.2s}.p7{--t:3.6s;--d:-7s}.p8{--t:4.1s;--d:-2.6s}
+.f{animation:gw var(--t) ease-in-out var(--d) infinite alternate}
+.c{animation:tc var(--t) ease-in-out var(--d) infinite alternate}
+.h{animation:ha var(--t) ease-in-out var(--d) infinite alternate}
+@keyframes gw{from,12%{opacity:0}to{opacity:1}}
+@keyframes tc{from{opacity:.5}to{opacity:1}}
+@keyframes ha{from,10%{opacity:.05;r:6px}to{opacity:1;r:24px}}
+.g{animation:gl 16s ease-in-out infinite alternate}
 .g2{animation-duration:23s;animation-delay:-9s}
-@keyframes gl{0%,100%{opacity:1}50%{opacity:.5}}
-.n1{animation:nb 40s ease-in-out infinite alternate}
-.n2{animation:nb 56s ease-in-out infinite alternate-reverse}
-@keyframes nb{from{transform:translate(-18px,10px)}to{transform:translate(18px,-10px)}}
-.m{opacity:0;animation:mt 24s linear infinite}
-@keyframes mt{0%{opacity:0;transform:translate(0,0)}.6%{opacity:1}5%{opacity:0;transform:translate(620px,250px)}100%{opacity:0;transform:translate(620px,250px)}}
-.w{opacity:0;animation:mw 31s linear infinite}
-@keyframes mw{0%{opacity:0;transform:translate(0,0)}.5%{opacity:1}4%{opacity:0;transform:translate(-560px,240px)}100%{opacity:0;transform:translate(-560px,240px)}}
+@keyframes gl{from{opacity:.5}to{opacity:1}}
+.m{opacity:0;animation:mt 47s linear infinite}
+@keyframes mt{0%{opacity:0;transform:translate(0,0)}.4%{opacity:.9}2.6%{opacity:0;transform:translate(560px,226px)}100%{opacity:0;transform:translate(560px,226px)}}
 `
 
-function meteor(kind: 'm' | 'w', delay: number, x: number, y: number): string {
-  const tail = kind === 'm' ? -150 : 150
-
-  return `<path class="${kind}" style="animation-delay:${delay}s" d="M${x + tail} ${y - 62}L${x} ${y}" stroke="url(#sc-${kind})" stroke-width="2.2" stroke-linecap="round"/>`
+function meteor(delay: number, x: number, y: number): string {
+  return `<path class="m" style="animation-delay:${delay}s" d="M${x - 130} ${y - 52}L${x} ${y}" stroke="url(#sc-m)" stroke-width="1.5" stroke-linecap="round"/>`
 }
 
 export function buildScene(trim: Trim): string {
   const paint = PAINT[trim]
-  const creases = buildCreases()
+  const full = `width="${WIDTH}" height="${HEIGHT}"`
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" preserveAspectRatio="xMidYMid slice">
 <style>${STYLE}</style>
 <defs>
-<radialGradient id="sc-leather" cx=".56" cy=".38" r=".85"><stop offset="0" stop-color="${paint.leather[0]}"/><stop offset=".5" stop-color="${paint.leather[1]}"/><stop offset="1" stop-color="${paint.leather[2]}"/></radialGradient>
-<radialGradient id="sc-halo"><stop offset="0" stop-color="${paint.glow}" stop-opacity=".75"/><stop offset=".35" stop-color="${paint.glow}" stop-opacity=".2"/><stop offset="1" stop-color="${paint.glow}" stop-opacity="0"/></radialGradient>
-<radialGradient id="sc-pool"><stop offset="0" stop-color="${paint.glow}" stop-opacity=".34"/><stop offset="1" stop-color="${paint.glow}" stop-opacity="0"/></radialGradient>
-<radialGradient id="sc-side"><stop offset="0" stop-color="${paint.glow}" stop-opacity=".62"/><stop offset=".45" stop-color="${paint.glow}" stop-opacity=".24"/><stop offset="1" stop-color="${paint.glow}" stop-opacity="0"/></radialGradient>
+<radialGradient id="sc-leather" cx=".6" cy=".3" r=".9"><stop offset="0" stop-color="${paint.leather[0]}"/><stop offset=".5" stop-color="${paint.leather[1]}"/><stop offset="1" stop-color="${paint.leather[2]}"/></radialGradient>
+<radialGradient id="sc-halo"><stop offset="0" stop-color="${paint.glow}" stop-opacity=".7"/><stop offset=".3" stop-color="${paint.glow}" stop-opacity=".2"/><stop offset="1" stop-color="${paint.glow}" stop-opacity="0"/></radialGradient>
+<radialGradient id="sc-side"><stop offset="0" stop-color="${paint.glow}" stop-opacity=".5"/><stop offset=".45" stop-color="${paint.glow}" stop-opacity=".18"/><stop offset="1" stop-color="${paint.glow}" stop-opacity="0"/></radialGradient>
 <linearGradient id="sc-m"><stop offset="0" stop-color="${paint.glow}" stop-opacity="0"/><stop offset="1" stop-color="#ffffff"/></linearGradient>
-<linearGradient id="sc-w"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="${paint.glow}" stop-opacity="0"/></linearGradient>
-<linearGradient id="sc-sheen" x1="0" y1="0" x2="1" y2=".7"><stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset=".3" stop-color="#ffffff" stop-opacity=".07"/><stop offset=".48" stop-color="#ffffff" stop-opacity="0"/><stop offset=".74" stop-color="#ffffff" stop-opacity=".1"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
-<pattern id="sc-grain" width="${TILE}" height="${TILE}" patternUnits="userSpaceOnUse" patternTransform="rotate(24) scale(.68)"><path d="${creases}" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linejoin="round"/></pattern>
-<g id="sc-lamp"><circle class="h" r="26" fill="url(#sc-halo)"/><circle class="c" r="2.7" fill="#ffffff"/></g>
+<g id="sc-lamp"><circle class="h" r="24" fill="url(#sc-halo)"/><circle class="c" r="1.9" fill="#ffffff"/></g>
 <filter id="sc-hide" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-<feTurbulence type="fractalNoise" baseFrequency=".021 .027" numOctaves="3" seed="8" result="warp"/>
-<feDisplacementMap in="SourceGraphic" in2="warp" scale="24" xChannelSelector="R" yChannelSelector="G"/>
-<feGaussianBlur stdDeviation=".95" result="folds"/>
-<feTurbulence type="fractalNoise" baseFrequency=".3" numOctaves="3" seed="3" result="pores"/>
-<feComposite in="folds" in2="pores" operator="arithmetic" k2=".9" k3=".3" result="height"/>
-<feDiffuseLighting in="height" surfaceScale="-1.15" diffuseConstant="1.25" lighting-color="#ffffff"><feDistantLight azimuth="238" elevation="52"/></feDiffuseLighting>
-<feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1.3 0 0 0 1.28" result="shade"/>
-<feSpecularLighting in="height" surfaceScale="-1.15" specularConstant=".5" specularExponent="16" lighting-color="${paint.stitch}"><feDistantLight azimuth="238" elevation="52"/></feSpecularLighting>
-<feComponentTransfer result="shine"><feFuncA type="linear" slope=".5"/></feComponentTransfer>
-<feMerge><feMergeNode in="shade"/><feMergeNode in="shine"/></feMerge>
+<feTurbulence type="turbulence" baseFrequency=".16 .19" numOctaves="3" seed="8"/>
+<feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 .6 0 0 0" result="height"/>
+<feSpecularLighting in="height" surfaceScale="1.5" specularConstant=".55" specularExponent="11" lighting-color="${paint.shine}"><feDistantLight azimuth="238" elevation="50"/></feSpecularLighting>
 </filter>
-<filter id="sc-soft" x="-10%" y="-20%" width="120%" height="140%"><feGaussianBlur stdDeviation="34"/></filter>
+${trim === 'galaxy' ? NEBULA_DEFS : ''}
 </defs>
-<rect width="${WIDTH}" height="${HEIGHT}" fill="url(#sc-leather)"/>
-<rect width="${WIDTH}" height="${HEIGHT}" fill="url(#sc-sheen)"/>
-<rect width="${WIDTH}" height="${HEIGHT}" fill="url(#sc-grain)" filter="url(#sc-hide)"/>
-<ellipse class="g" cx="70" cy="690" rx="330" ry="330" fill="url(#sc-side)"/>
-<ellipse class="g g2" cx="40" cy="170" rx="300" ry="280" fill="url(#sc-side)"/>
-<ellipse class="g g2" cx="1240" cy="260" rx="520" ry="270" fill="url(#sc-pool)" opacity=".7"/>
-${trim === 'galaxy' ? NEBULA : ''}
+<rect ${full} fill="url(#sc-leather)"/>
+${trim === 'galaxy' ? buildNebula() : ''}
+<rect ${full} filter="url(#sc-hide)" opacity=".16"/>
+<ellipse class="g" cx="70" cy="690" rx="300" ry="330" fill="url(#sc-side)"/>
+<ellipse class="g g2" cx="40" cy="170" rx="270" ry="280" fill="url(#sc-side)"/>
 ${buildSeams(paint)}
 <g fill="none" stroke-linecap="round">${buildStars(paint)}</g>
 ${buildBrightStars()}
-<g fill="none">${meteor('m', 3, 380, 150)}${meteor('w', 14, 1380, 120)}${meteor('m', 20, 760, 420)}</g>
+<g fill="none">${meteor(6, 520, 190)}${meteor(29, 1180, 330)}</g>
 </svg>`
 }
